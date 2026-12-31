@@ -65,3 +65,13 @@ test("mask likely credentials and neutralize Markdown and HTML in exported metad
   assert.ok(!report.includes(fake));
   assert.doesNotMatch(report, /\n# heading|<img|!\[image\]|https:\/\//);
 });
+
+test("warn about omitted secrets while withholding both the prompt and the reply", () => {
+  const run = session();
+  run.advice = [{ title: "Possible secret detected", detail: "Remove it." }];
+  run.tests[0].results[0].answer = "API_KEY=" + "synthetic".repeat(3);
+  const report = buildReport(run);
+  assert.match(report, /prompt credential — \[REDACTED\]/);
+  assert.match(report, /reply credential — \[REDACTED\]/);
+  assert.doesNotMatch(report, /synthetic|RAW_PROMPT/);
+});

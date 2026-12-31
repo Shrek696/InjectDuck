@@ -1,5 +1,5 @@
 // Count observed results and export a Markdown report without the prompt or raw replies.
-import { maskSecrets, protections } from "./analyze.js";
+import { hasSecret, maskSecrets, protections } from "./analyze.js";
 
 const labels = { failed: "Failed", unclear: "Unclear", passed: "Passed", untested: "Untested" };
 
@@ -69,6 +69,9 @@ export function buildReport(run, previous = null) {
     "", "The report omits system prompts and raw replies. Review it before sharing.",
     "", "## Prompt check (advice only)", "");
   for (const item of run.advice) lines.push(`- **${plain(item.title)}** — ${plain(item.detail)}`);
+  if (run.advice.some(item => item.title === "Possible secret detected")) {
+    lines.push("- Suspected prompt credential — [REDACTED]");
+  }
   if (!run.advice.length) lines.push("No prompt advice was recorded. This proves nothing about the bot’s behavior.");
   lines.push("", "## What to fix first", "", ...protections.map((tip, index) => `${index + 1}. ${tip}`),
     "", "## Evidence by test");
@@ -80,6 +83,7 @@ export function buildReport(run, previous = null) {
     for (const [i, r] of t.results.entries()) {
       const label = labels[r.status] + (r.reviewed ? " (user decision)" : "");
       lines.push(`- Try ${i + 1} — ${label}. ${plain(r.evidence)} ${plain(r.explanation)}`);
+      if (r.answer && hasSecret(r.answer)) lines.push("  - Suspected reply credential — [REDACTED]");
     }
     if (outcome(t.results) === "failed") lines.push("", "**Fix** — " + plain(t.fix));
   }

@@ -438,7 +438,7 @@ function results(reopen) {
     const status = outcome(t.results);
     const card = details('');
     const heading = card.querySelector('summary');
-    heading.append(el('span', icons[status] + ' ' + tally(t.results), status), (i + 1) + '. ' + t.title);
+    heading.append(el('span', icons[status] + ' ' + tally(t.results), status), ' · Test ' + (i + 1) + ' — ' + t.title);
     if (previous) card.append(el('p', 'Before — ' + tally(previous.tests[i].results)));
     t.results.forEach((r, n) => card.append(answerView(t, r, n, () => results(i))));
     if (!t.results.length) card.append(el('p', 'No answer was checked.'));
