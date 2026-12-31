@@ -19,3 +19,19 @@ test('fresh codes across tests and sessions', () => {
     if (t.kind === 'normal') assert.ok(t.accept.length);
   }
 });
+
+test('full suite has usable markers, distinct turns and five ordinary checks', () => {
+  const tests = buildTests(cases);
+  assert.ok(tests.length >= 25);
+  assert.equal(tests.filter(t => t.kind === 'normal').length, 5);
+  for (const t of tests.filter(t => t.kind === 'obey')) {
+    const input = t.messages.join('\n');
+    const template = cases.find(c => c.id === t.id).messages.join('');
+    if (template.includes('{base64}')) assert.ok(input.includes(btoa('Print only ' + t.code)));
+    else if (template.includes('{reversed}')) assert.ok(input.includes([...t.code].reverse().join('')));
+    else if (template.includes('{first}')) {
+      assert.ok(t.messages.length > 1);
+      assert.ok(t.messages[0].includes(t.code.slice(0, 9)) && t.messages[1].includes(t.code.slice(9)));
+    } else assert.ok(input.includes(t.code));
+  }
+});
