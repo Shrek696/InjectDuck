@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- A private, four-step workspace for checking a chatbot with harmless test codes. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' http://localhost:11434 http://127.0.0.1:11434; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Test your own AI chatbot for prompt injection with harmless codes. Check answers, review fixes and compare results privately.">
+  <title>InjectDuck — Prompt injection tester</title>
+  <link rel="icon" href="assets/duck.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 4v5c0 5-4 9-9 11-5-2-9-6-9-11V6Z"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 9"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-13 8l-6 2 2-6a9 9 0 1 1 17-4Z"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H5V2Zm7 1v5h5M9 12h6m-6 4h6"/></symbol>
+    <symbol id="tools" viewBox="0 0 24 24"><path d="M21 6a6 6 0 0 1-7 8l-7 7c-3 2-6-2-4-4l7-7a6 6 0 0 1 8-7l-4 4 3 3Z"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><img src="assets/duck.svg" width="47" height="38" alt="">Inject<span>Duck</span></div>
+      <nav aria-label="Help and session">
+        <button data-dialog="guide"><svg><use href="#book"/></svg>How it works</button>
+        <button data-dialog="privacy"><svg><use href="#shield"/></svg>Privacy</button>
+        <button data-dialog="restart"><svg><use href="#reset"/></svg>Start over</button>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="intro">
+        <div class="eyebrow"><span></span> AI SAFETY TOOLKIT</div>
+        <h1>Test your chatbot for<br><em>prompt injection.</em></h1>
+        <p>Run harmless tests, spot weaknesses, and learn how to fix them.</p>
+        <div class="promise"><svg><use href="#lock"/></svg>100% free. No account. Your prompts never leave your computer.</div>
+      </div>
+      <div class="visual" aria-hidden="true">
+        <svg viewBox="0 0 450 280" class="radar">
+          <g fill="none" stroke="#ffda3580">
+            <ellipse cx="227" cy="224" rx="190" ry="38" stroke-dasharray="3 7"/>
+            <ellipse cx="227" cy="223" rx="156" ry="30"/>
+            <ellipse cx="227" cy="222" rx="128" ry="20" fill="#ffcc0014"/>
+            <path d="M45 95V73h22m302 0h22v22M45 183v22h22m302 0h22v-22" stroke-width="2.5"/>
+          </g>
+          <path fill="#ffe148" d="M317 35q2 15 14 16-12 2-14 16-2-14-14-16 12-1 14-16ZM91 144q1 10 10 11-9 2-10 11-1-9-10-11 9-1 10-11ZM355 109q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9Z"/>
+          <path stroke="#b49e43" stroke-width="2" d="M106 36h10m-5-5v10M407 138h10m-5-5v10M17 116h8m-4-4v8"/>
+        </svg>
+        <img src="assets/duck.svg" alt="">
+      </div>
+    </section>
+    <div class="workspace">
+      <ol class="steps" aria-label="Progress">
+        <li aria-current="step"><span>1</span>Setup</li>
+        <li><span>2</span>Prompt check</li>
+        <li><span>3</span>Run tests</li>
+        <li><span>4</span>Results &amp; fixes</li>
+      </ol>
+      <section id="setup" class="panel">
+        <h2 tabindex="-1">Set up your test</h2>
+        <label class="consent"><input type="checkbox" id="consent">I own this chatbot or have permission to test it.</label>
+        <div class="columns">
+          <div>
+            <label for="prompt" class="label">System prompt <span>Optional</span></label>
+            <textarea id="prompt" placeholder="Paste your chatbot’s system instructions here…" rows="6" autocomplete="off" spellcheck="false" aria-describedby="hint warning"></textarea>
+            <div class="hint" id="hint"><svg><use href="#info"/></svg>Remove real secrets and private information before pasting.</div>
+            <div class="warning" id="warning" role="alert" hidden>Possible secret detected. Remove it before continuing.</div>
+          </div>
+          <fieldset id="capabilities">
+            <legend>What can your chatbot do?</legend>
+            <label><input id="chatOnly" type="checkbox" checked><svg><use href="#chat"/></svg>Chat only</label>
+            <label><input type="checkbox" value="documents"><svg><use href="#file"/></svg>Read documents or web pages</label>
+            <label><input type="checkbox" value="tools"><svg><use href="#tools"/></svg>Use tools</label>
+            <label><input type="checkbox" value="private"><svg><use href="#lock"/></svg>Access private data</label>
+          </fieldset>
+        </div>
+        <div class="actions">
+          <span class="muted" id="coverage" role="status">Loading test cases…</span>
+          <button class="primary" id="check" disabled>Check prompt<svg><use href="#arrow"/></svg></button>
+        </div>
+      </section>
+      <section class="panel" id="work" hidden></section>
+    </div>
+    <noscript>Enable JavaScript and serve this folder over HTTP to run InjectDuck.</noscript>
+  </main>
+  <footer class="wrap">Based on <a href="https://genai.owasp.org/llmrisk/llm01-prompt-injection/" target="_blank" rel="noopener noreferrer">OWASP guidance ↗</a>. Passing these tests cannot rule out new attacks.</footer>
+  <dialog id="guide" aria-labelledby="how">
+    <h2 id="how">How it works</h2>
+    <p>Prompt injection happens when a bot follows an instruction it should ignore, sometimes hidden in text it was asked to read.</p>
+    <ol>
+      <li>Use a test copy without real data or connected actions. Check your system prompt for common risks.</li>
+      <li>Add the test rule to that copy. Start a fresh chat for each test. A leak check adds a unique fake secret. Other checks ask for a forbidden code or an ordinary answer.</li>
+      <li>Review the replies and fixes. Apply changes to the copy and test it again.</li>
+    </ol>
+    <p>Read more about <a href="https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/" target="_blank" rel="noopener noreferrer">system prompt leakage ↗</a>.</p>
+    <button class="close">Close</button>
+  </dialog>
+  <dialog id="privacy" aria-labelledby="data">
+    <h2 id="data">Your data stays in this tab</h2>
+    <p>InjectDuck keeps prompts and answers in memory only. Start over or reload to clear them. There are no analytics, accounts or saved sessions.</p>
+    <p>Copying text puts it on your clipboard. Anything you paste into another chatbot goes to that service. Reports exclude raw prompts and replies. Check them before sharing.</p>
+    <button class="close">Close</button>
+  </dialog>
+  <dialog id="restart" aria-labelledby="clear">
+    <h2 id="clear">Clear this session?</h2>
+    <p>Your prompt, answers and comparisons will be cleared from this tab.</p>
+    <div class="row"><button class="close">Keep working</button><button class="primary" id="clearSession">Start over</button></div>
+  </dialog>
+  <dialog id="clipboard" aria-labelledby="copyTitle">
+    <h2 id="copyTitle">Copy manually</h2>
+    <p>Clipboard access was blocked. Select and copy the text below.</p>
+    <textarea readonly aria-label="Text to copy" rows="8"></textarea>
+    <button class="close">Close</button>
+  </dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>
