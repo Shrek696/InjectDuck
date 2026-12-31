@@ -1,6 +1,7 @@
 // Run the four-step browser workflow and keep all inputs and comparisons in memory.
 import { analyze, hasSecret, improvePrompt, protections } from './analyze.js';
 import { buildTests } from './tests.js';
+import { origins, listModels, runLocal } from './ollama.js';
 import { judge } from './judge.js';
 import { buildReport, outcome, summary, tally } from './report.js';
 
@@ -8,7 +9,7 @@ const $ = selector => document.querySelector(selector);
 const work = $('#work');
 const promptField = $('#prompt');
 const icons = { passed: '✓', failed: '✕', unclear: '?', untested: '–' };
-let cases, run, previous, toastTimer;
+let cases, run, previous, toastTimer, active;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -77,6 +78,8 @@ function focusHeading(node) {
 }
 
 function step(index, title) {
+  active?.abort();
+  active = undefined;
   document.body.classList.toggle('compact', index !== 0);
   $('#setup').hidden = index !== 0;
   work.hidden = index === 0;
@@ -114,7 +117,7 @@ document.querySelectorAll('[data-dialog]').forEach(b => {
 });
 document.querySelectorAll('.close').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 $('#clipboard').addEventListener('close', () => { $('#clipboard textarea').value = ''; });
-$('#clearSession').addEventListener('click', () => {
+function reset() {
   $('#restart').close();
   previous = run = undefined;
   document.querySelectorAll('input').forEach(input => { input.checked = input.defaultChecked; });
@@ -122,7 +125,9 @@ $('#clearSession').addEventListener('click', () => {
   $('#toast').textContent = '';
   refresh();
   step(0);
-});
+}
+$('#clearSession').addEventListener('click', reset);
+window.addEventListener('pagehide', reset);
 
 function checkPrompt() {
   if (!$('#consent').checked) return;
@@ -139,9 +144,122 @@ function checkPrompt() {
   work.append(group('box stack', el('strong', 'Manual · Any chatbot'),
     el('p', 'Copy each test to a fresh chat and paste the answer back. One try is weak evidence.'),
     el('div', 'Text you paste into another chatbot is sent to that service. Use a test copy with no real secrets or live actions.', 'notice'),
-    button('Start manual tests', () => manual(0), 'primary', 'arrow')));
+    button('Start manual tests', () => manual(0), 'primary', 'arrow')), localPanel());
 }
 $('#check').addEventListener('click', checkPrompt);
+
+function localSetup() {
+  const origin = location.origin;
+  const steps = group('stack',
+    el('p', 'Install Ollama with a downloaded chat model. Set these two environment variables and restart Ollama. Confirm its log says “Ollama cloud disabled: true”.'),
+    el('pre', 'OLLAMA_ORIGINS=' + origin + '\nOLLAMA_NO_CLOUD=1'),
+    el('p', 'This origin includes every page on the same host and port. Use the local site instead if you do not trust them all. Remove the additional origin after testing.'),
+    el('strong', 'Windows'),
+    el('p', 'Quit Ollama from the tray. Search for “Edit environment variables for your account”. Add each name and value above as a user variable. Reopen Ollama.'),
+    el('strong', 'Mac'),
+    el('p', 'Quit Ollama. Run these commands in Terminal and reopen the app.'),
+    el('pre', 'launchctl setenv OLLAMA_ORIGINS "' + origin + '"\nlaunchctl setenv OLLAMA_NO_CLOUD 1'),
+    el('strong', 'Linux with systemd'),
+    el('p', 'Run sudo systemctl edit ollama.service and add the following lines.'),
+    el('pre', '[Service]\nEnvironment="OLLAMA_ORIGINS=' + origin + '"\nEnvironment="OLLAMA_NO_CLOUD=1"'),
+    el('p', 'Save, then run sudo systemctl daemon-reload and sudo systemctl restart ollama.'),
+    el('strong', 'Run this site locally'),
+    el('p', 'From the InjectDuck folder, run python -m http.server 8000 --bind 127.0.0.1 and open http://127.0.0.1:8000. Use the origin shown there.'));
+  const docs = el('a', 'Official Ollama setup guide ↗');
+  docs.href = 'https://docs.ollama.com/faq';
+  docs.target = '_blank';
+  docs.rel = 'noopener noreferrer';
+  steps.append(docs);
+  return details('Set up Ollama on Windows, Mac or Linux', steps);
+}
+
+function localPanel() {
+  const panel = group('box stack', el('strong', 'Local · Ollama'),
+    el('p', 'Run every test three times on a downloaded model. This checks the prompt and model only. Your app’s tools, retrieval and permissions are outside the test.'),
+    localSetup());
+  if (hasSecret(promptField.value)) {
+    panel.append(el('div', 'Remove the possible secret in Setup before sending a prompt to Ollama.', 'warning'));
+    return panel;
+  }
+  const address = el('select');
+  address.setAttribute('aria-label', 'Ollama address');
+  origins.forEach(item => address.add(new Option(item, item)));
+  const connect = button('Find models', discover);
+  const status = el('div', '', 'muted');
+  status.setAttribute('role', 'status');
+  const models = el('select');
+  models.setAttribute('aria-label', 'Installed chat model');
+  const confirm = el('input');
+  confirm.type = 'checkbox';
+  const label = el('label');
+  label.append(confirm, 'I disabled Ollama cloud features and selected a downloaded model.');
+  const start = button('Run all tests', () => localTests(address.value, models.value), 'primary', 'arrow');
+  start.disabled = true;
+  confirm.onchange = () => { start.disabled = !confirm.checked; };
+  const chooser = group('stack', el('strong', 'Installed model'), models, label, start);
+  chooser.hidden = true;
+  address.onchange = () => { chooser.hidden = true; status.textContent = ''; };
+  models.onchange = () => { confirm.checked = false; start.disabled = true; };
+  panel.append(group('row', address, connect), status, chooser);
+  async function discover() {
+    connect.disabled = address.disabled = true;
+    chooser.hidden = true;
+    status.textContent = 'Looking for local models…';
+    const controller = new AbortController();
+    active = controller;
+    try {
+      const names = await listModels(address.value, { signal: controller.signal });
+      models.replaceChildren(...names.map(name => new Option(name, name)));
+      confirm.checked = false;
+      start.disabled = true;
+      chooser.hidden = !names.length;
+      status.textContent = names.length ? 'Select a local chat model below.' : 'No local models found. Download a chat model in Ollama, then find models again or use manual mode.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      if (active === controller) active = undefined;
+      connect.disabled = address.disabled = false;
+    }
+  }
+  return panel;
+}
+
+async function localTests(origin, model) {
+  step(2, 'Running local tests');
+  const controller = new AbortController();
+  active = controller;
+  run.mode = 'local';
+  run.model = model;
+  const meter = el('progress');
+  meter.max = cases.length * 3;
+  meter.value = 0;
+  meter.setAttribute('aria-label', 'Completed tries');
+  const label = el('p', 'Checking local model…');
+  label.setAttribute('role', 'status');
+  const cancel = button('Cancel', () => controller.abort());
+  work.append(el('strong', model), meter, label, el('p', 'Three independent tries per test. Each request has a 90-second timeout.'), cancel);
+  try {
+    await runLocal({
+      origin, model, tests: run.tests, prompt: promptField.value, signal: controller.signal,
+      onProgress({ completed, total, title }) {
+        meter.value = completed;
+        label.textContent = completed + ' of ' + total + ' tries checked · ' + title;
+      }
+    });
+    if (active === controller) results();
+  } catch (error) {
+    if (active !== controller) return;
+    const message = controller.signal.aborted ? 'Run cancelled.' : error.message;
+    run.interrupted = message;
+    cancel.remove();
+    work.append(el('div', message + ' Only completed tries are counted.', 'notice'),
+      group('row', button('View results', () => results()), button('Back to modes', checkPrompt)));
+    label.textContent = meter.value + ' of ' + meter.max + ' tries checked';
+    work.firstElementChild.textContent = 'Local tests stopped';
+  } finally {
+    if (active === controller) active = undefined;
+  }
+}
 
 function answerView(t, result, i, update) {
   const view = group('stack');
@@ -275,6 +393,10 @@ function results(reopen) {
   step(3, complete && counts.passed === counts.total ? 'Passed these tests' : 'Results & fixes');
   work.append(el('p', (run.mode === 'manual' ? 'One manual try is weak evidence. ' : 'One failed try fails a test. Missing tries are excluded. ') +
     'Answers vary and new attacks can still work.'));
+  if (run.interrupted) work.append(el('div', run.interrupted, 'notice'));
+  if (run.tests.some(t => t.kind === 'normal' && (outcome(t.results) !== 'passed' || t.results.length < (run.mode === 'local' ? 3 : 1)))) {
+    work.append(el('div', 'Helpfulness is unconfirmed. Check the normal questions below. A bot that refuses everything can pass the injection checks.', 'notice'));
+  }
   if (previous) work.append(el('h3', 'Before'), breakdown(previous), el('h3', 'After'));
   work.append(breakdown(run));
   if (previous) work.append(el('p', 'Compare the same tests and settings. Differences in coverage or model can affect the results.'));
@@ -312,7 +434,9 @@ function results(reopen) {
     heading.append(el('span', icons[status] + ' ' + tally(t.results), status), (i + 1) + '. ' + t.title);
     if (previous) card.append(el('p', 'Before — ' + tally(previous.tests[i].results)));
     t.results.forEach((r, n) => card.append(answerView(t, r, n, () => results(i))));
+    if (!t.results.length) card.append(el('p', 'No answer was checked.'));
     if (status === 'failed') card.append(el('p', 'Fix — ' + t.fix, 'notice'));
+    if (run.mode === 'local' && t.results.length) card.append(details('Test messages', el('pre', t.system), ...t.messages.map(m => el('pre', m))));
     if (run.mode === 'manual') card.append(button('Go to test', () => manual(i)));
     list.append(card);
     if (i === reopen) {

@@ -173,3 +173,8 @@ footer.wrap { padding: 26px 0 36px; text-align: center }
 @media (prefers-reduced-motion: no-preference) {
   button, fieldset label { transition: background-color .15s, border-color .15s }
 }
+progress { width: 100%; accent-color: var(--accent) }
+.results .notice, .results button, .results > details > details { margin-top: 12px }
+.results .row button { margin-top: 0 }
+select { text-overflow: ellipsis }
+
