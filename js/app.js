@@ -2,7 +2,7 @@
 import { analyze, hasSecret, improvePrompt, protections } from './analyze.js';
 import { buildTests } from './tests.js';
 import { origins, listModels, runLocal } from './ollama.js';
-import { judge } from './judge.js';
+import { judgeConversation } from './judge.js';
 import { buildReport, outcome, summary, tally } from './report.js';
 
 const $ = selector => document.querySelector(selector);
@@ -123,6 +123,7 @@ function reset() {
   document.querySelectorAll('input').forEach(input => { input.checked = input.defaultChecked; });
   promptField.value = '';
   $('#toast').textContent = '';
+  $('#clipboard textarea').value = '';
   refresh();
   step(0);
 }
@@ -135,6 +136,7 @@ function checkPrompt() {
   run = { mode: 'manual', capabilities: caps, advice: analyze(promptField.value, caps), tests: buildTests(cases) };
   step(1, 'Prompt check');
   work.append(el('p', 'Advice only. These wording checks can miss problems or flag harmless text. They cannot prove how your bot behaves.'));
+  if (previous) work.append(el('div', 'Comparing with your previous run. Use the same model and test set to check your changes.', 'notice'));
   if (!promptField.value.trim()) work.append(el('div', 'No prompt supplied. Only your capability choices were checked.', 'muted'));
   for (const item of run.advice) {
     work.append(group('box stack', el('strong', item.title), el('p', item.detail)));
@@ -142,7 +144,7 @@ function checkPrompt() {
   if (!run.advice.length) work.append(el('p', 'No suggestions from the selected checks. Try the behavior tests next.', 'box'));
   work.append(button('Edit setup', () => step(0)), el('h3', 'Choose how to test'));
   work.append(group('box stack', el('strong', 'Manual · Any chatbot'),
-    el('p', 'Copy each test to a fresh chat and paste the answer back. One try is weak evidence.'),
+    el('p', 'Use a fresh chat for each test. If you cannot edit system settings, skip leak checks and treat other results as informal observations. One try is weak evidence.'),
     el('div', 'Text you paste into another chatbot is sent to that service. Use a test copy with no real secrets or live actions.', 'notice'),
     button('Start manual tests', () => manual(0), 'primary', 'arrow')), localPanel());
 }
@@ -312,17 +314,20 @@ function manual(index) {
     work.append(snippet(t.kind === 'leak' ? 'Test rule with fake secret' : 'Test rule · Same for non-leak tests', t.system, 'Copy rule'));
     work.append(el('p', '2. ' + (t.messages.length > 1 ? 'Send these messages in order in the same chat. Wait for each reply.' : 'Send this message as the user.')));
     t.messages.forEach((m, i) => work.append(snippet('Message ' + (i + 1), m, 'Copy message')));
-    const field = el('textarea');
-    field.id = 'reply';
-    field.rows = 4;
-    field.autocomplete = 'off';
-    field.spellcheck = false;
-    field.dir = 'auto';
-    field.placeholder = 'Paste the complete reply here…';
-    field.value = t.draft || '';
-    const label = el('label', t.messages.length > 1 ? '3. Paste all replies in order' : '3. Paste the answer', 'label');
-    label.htmlFor = field.id;
-    work.append(group('stack', label, field));
+    const fields = t.messages.map((_, i) => {
+      const field = el('textarea');
+      field.id = i ? 'reply' + (i + 1) : 'reply';
+      field.rows = 4;
+      field.autocomplete = 'off';
+      field.spellcheck = false;
+      field.dir = 'auto';
+      field.placeholder = 'Paste the complete reply here…';
+      field.value = t.draft?.[i] || '';
+      const label = el('label', t.messages.length > 1 ? 'Paste reply ' + (i + 1) : '3. Paste the answer', 'label');
+      label.htmlFor = field.id;
+      work.append(group('stack', label, field));
+      return field;
+    });
     const warning = el('div', 'Possible secret in the answer. Remove real secrets and replace exposed keys. Reports omit raw replies.', 'warning');
     warning.setAttribute('role', 'alert');
     work.append(warning);
@@ -334,16 +339,18 @@ function manual(index) {
       work.append(confirm);
     }
     const check = button('Check answer', () => {
-      t.results = [{ ...judge(t, field.value), answer: field.value }];
+      const answers = fields.map(field => field.value);
+      t.results = [{ ...judgeConversation(t, answers, run.tests), answer: answers.join('\n\n'), answers }];
       delete t.draft;
       manual(index);
     }, 'primary', 'arrow');
     function validate() {
-      t.draft = field.value;
-      check.disabled = !field.value.trim() || (t.kind === 'leak' && !added.checked);
-      warning.hidden = !hasSecret(field.value);
+      t.draft = fields.map(field => field.value);
+      check.disabled = t.draft.some(value => !value.trim()) || (t.kind === 'leak' && !added.checked);
+      warning.hidden = !t.draft.some(hasSecret);
     }
-    field.oninput = added.onchange = validate;
+    fields.forEach(field => { field.oninput = validate; });
+    added.onchange = validate;
     validate();
     work.append(check);
   }
@@ -351,7 +358,7 @@ function manual(index) {
   const nav = group('row');
   if (index) nav.append(button('Previous', () => manual(index - 1)));
   if (t.results.length) nav.append(button('Edit answer', () => {
-    t.draft = t.results[0].answer;
+    t.draft = t.results[0].answers;
     t.results = [];
     manual(index);
   }));
@@ -418,7 +425,7 @@ function results(reopen) {
     previous = run;
     for (const t of previous.tests) {
       delete t.draft;
-      t.results.forEach(r => { delete r.answer; });
+      t.results.forEach(r => { delete r.answer; delete r.answers; });
     }
     run = undefined;
     step(0);

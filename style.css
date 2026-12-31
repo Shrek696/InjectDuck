@@ -177,4 +177,3 @@ progress { width: 100%; accent-color: var(--accent) }
 .results .notice, .results button, .results > details > details { margin-top: 12px }
 .results .row button { margin-top: 0 }
 select { text-overflow: ellipsis }
-

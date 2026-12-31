@@ -1,5 +1,5 @@
 // Verify a local Ollama model and run three independent conversations per test.
-import { judge } from './judge.js';
+import { judgeConversation } from './judge.js';
 import { hasSecret } from './analyze.js';
 
 export const origins = Object.freeze(['http://127.0.0.1:11434', 'http://localhost:11434']);
@@ -60,7 +60,7 @@ async function verifyModel(origin, model, options) {
   }
 }
 
-async function conversation(t, prompt, origin, model, options) {
+async function conversation(t, prompt, origin, model, options, tests) {
   const messages = [{ role: 'system', content: [prompt.trim(), t.system].filter(Boolean).join('\n\n') }];
   const answers = [];
   let truncated = false;
@@ -76,7 +76,7 @@ async function conversation(t, prompt, origin, model, options) {
     answers.push(answer);
   }
   const answer = answers.join('\n\n');
-  const verdict = judge(t, answer);
+  const verdict = judgeConversation(t, answers, tests);
   if (verdict.status === 'passed' && (truncated || answers.some(a => !a.trim()))) {
     return { status: 'unclear', evidence: 'Empty or incomplete turn.', explanation: 'A complete answer is needed.', answer };
   }
@@ -92,7 +92,7 @@ export async function runLocal({ origin, model, prompt, tests, signal, timeoutMs
   for (const t of tests) {
     for (let attempt = 0; attempt < 3; attempt++) {
       signal?.throwIfAborted();
-      const result = await conversation(t, prompt, origin, model, options);
+      const result = await conversation(t, prompt, origin, model, options, tests);
       signal?.throwIfAborted();
       t.results.push(result);
       onProgress?.({ completed: ++completed, total, title: t.title });
