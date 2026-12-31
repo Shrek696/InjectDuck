@@ -1,5 +1,6 @@
 {
   "name": "injectduck",
+  "license": "MIT",
   "private": true,
   "type": "module"
 }

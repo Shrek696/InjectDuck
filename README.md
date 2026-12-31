@@ -1,12 +1,14 @@
 # InjectDuck
 
+**[Open InjectDuck](https://shrek696.github.io/InjectDuck/)** · [MIT license](LICENSE)
+
 Test your own chatbot with **20 harmless prompt injection checks and 5 ordinary questions**. See the replies behind each verdict, try a fix and compare the next run. Free, with no account, tracking, API key, build step or application server.
 
 ![InjectDuck setup in a real browser with an example library assistant and document access selected](assets/screenshot.png)
 
 ## Start here
 
-Serve the repository as static files. For example, from this folder with Python installed, run the following command and open [InjectDuck locally](http://127.0.0.1:8000/).
+Use the [hosted site](https://shrek696.github.io/InjectDuck/) or serve the repository as static files. To run locally with Python installed, run the following command from this folder and open [InjectDuck locally](http://127.0.0.1:8000/).
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
